@@ -5,7 +5,7 @@ Application view.
 from PySide6.QtCore import QPoint
 from PySide6.QtCore import Qt
 from PySide6.QtCore import QSize
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import QWidget
 from src.appbar_register import unregister_appbar
 from src.run_command import launch
 from src.runtime import Runtime
+from src.config_reader import ConfigReader
 
 
 class View(QWidget):
@@ -28,16 +29,24 @@ class View(QWidget):
     ICON_SIZE = 32
     MENU_EDGE_OVERLAP = 2
 
-    update_gui = Signal(list, str)
+    _UPDATE_INTERVAL = 1000
+
 
     def __init__(self, version):
         super().__init__()
+        self._config_reader = ConfigReader()
         self._version = version
         self.setWindowTitle('Dock Sidebar')
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.Tool)
-        self.update_gui.connect(self._on_update_gui)
         self._setup_ui()
         self.adjustSize()
+
+        self._update_timer = QTimer(self)
+        self._update_timer.timeout.connect(self._on_update_timer)
+        self._update_timer.start(self._UPDATE_INTERVAL)
+
+        # Update GUI on init
+        QTimer.singleShot(0, self._on_update_timer)
 
     ###########
     # Private #
@@ -72,8 +81,6 @@ class View(QWidget):
         y = button.mapToGlobal(QPoint(0, 0)).y()
         menu.exec(QPoint(x, y))
 
-        # menu.exec(button.mapToGlobal(self.rect().topRight()))
-
     def _build_menu(self, menu, items):
         for item in items:
             if 'items' in item:
@@ -90,14 +97,13 @@ class View(QWidget):
                 )
                 menu.addAction(action)
 
-    def _on_update_gui(self, config, style_sheet):
-        self.setStyleSheet(style_sheet)
+    def _update_launchers(self, launchers):
         while self._layout.count():
             item = self._layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
                 widget.deleteLater()
-        for item in config:
+        for item in launchers:
             button = QPushButton()
             button.setFixedSize(self.BUTTON_SIZE, self.BUTTON_SIZE)
             button.setToolTip(item['name'])
@@ -118,6 +124,15 @@ class View(QWidget):
         self._layout.addWidget(exit_button)
         label = QLabel(self._version)
         self._layout.addWidget(label, alignment=Qt.AlignCenter)
+
+    def _on_update_timer(self):
+        if self._config_reader.check_for_changes():
+            try:
+                self.setStyleSheet(self._config_reader.get_style_sheet())
+                self._update_launchers(self._config_reader.get_launchers())
+            except Exception as e:
+                if Runtime.DEBUG:
+                    print('Error updating GUI:',  e)
 
     #############
     # Overrides #
