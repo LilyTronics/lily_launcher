@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtCore import QSize
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QAction
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QLabel
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import QPushButton
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 
+from src.appbar_register import register_appbar
 from src.appbar_register import unregister_appbar
 from src.run_command import launch
 from src.runtime import Runtime
@@ -34,12 +36,15 @@ class View(QWidget):
 
     def __init__(self, version):
         super().__init__()
+        self._screens = []
         self._config_reader = ConfigReader()
         self._version = version
         self.setWindowTitle('Dock Sidebar')
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.Tool)
         self._setup_ui()
         self.adjustSize()
+
+        self._update_screens()
 
         self._update_timer = QTimer(self)
         self._update_timer.timeout.connect(self._on_update_timer)
@@ -61,6 +66,21 @@ class View(QWidget):
         button = QPushButton()
         button.setFixedSize(self.BUTTON_SIZE, 0)
         self._layout.addWidget(button)
+
+    def _update_screens(self):
+        screens = []
+        for index, screen in enumerate(QGuiApplication.screens()):
+            screens.append({
+                "id": index,
+                "name": screen.name(),
+                "width": screen.size().width(),
+                "height": screen.size().height(),
+            })
+        # Check for changes
+        if self._screens != screens:
+            self._screens = screens
+            return True
+        return False
 
     def _load_icon(self, filename):
         icon_filename = Runtime.get_icon_path(filename)
@@ -132,7 +152,10 @@ class View(QWidget):
                 self._update_launchers(self._config_reader.get_launchers())
             except Exception as e:
                 if Runtime.DEBUG:
-                    print('Error updating GUI:',  e)
+                    print('Error updating GUI:', e)
+        if self._update_screens():
+            unregister_appbar(self)
+            register_appbar(self)
 
     #############
     # Overrides #
