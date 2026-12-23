@@ -3,8 +3,13 @@
 Fully customizable launcher for Windows, created with Python and Qt.
 
 Configuration in JSON. Example configuration included.
+Changes in the configuration are automatically applied.
 
 Flat or hierarchical menu configuration possible.
+
+The launcher position and size is updated when screen resolution or monitor configuration
+changes.
+
 
 ### Run (delevopment)
 
@@ -56,3 +61,4 @@ You can also specify an absolute path (not recommended).
 
 In the `lib` folder is a registry file `add_to_startup.reg` to add an entry in the registry.
 Make sure the path is correct before executing this file.
+There is also a `remove_from_startup.reg` to remove the entry from the registry.
